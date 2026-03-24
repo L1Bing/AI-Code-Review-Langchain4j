@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::section})}">
+<head>
+    <title>审查详情</title>
+</head>
+<body>
+<section>
+    <!-- 返回按钮 -->
+    <div class="mb-4">
+        <a th:href="${type == 'mr'} ? @{/dashboard/mr-reviews} : @{/dashboard/push-reviews}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> 返回列表
+        </a>
+    </div>
+
+    <!-- 信息卡片 -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>
+                <i th:class="${type == 'mr'} ? 'bi bi-git' : 'bi bi-upload'"></i>
+                <span th:if="${type == 'mr'}">MR 审查详情</span>
+                <span th:if="${type == 'push'}">Push 审查详情</span>
+            </span>
+            <span th:if="${type == 'mr'}" class="badge bg-primary">MR</span>
+            <span th:if="${type == 'push'}" class="badge bg-success">Push</span>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <table class="table table-borderless">
+                        <tr>
+                            <th class="text-muted" style="width: 120px;">项目名称</th>
+                            <td th:text="${review.projectName}"></td>
+                        </tr>
+                        <tr>
+                            <th class="text-muted">作者</th>
+                            <td th:text="${review.author}"></td>
+                        </tr>
+                        <tr>
+                            <th class="text-muted">分支</th>
+                            <td th:text="${branch}"></td>
+                        </tr>
+                    </table>
+                </div>
+                <div class="col-md-6">
+                    <table class="table table-borderless">
+                        <tr>
+                            <th class="text-muted" style="width: 120px;">评分</th>
+                            <td>
+                                <span th:if="${review.score != null}"
+                                      th:class="${review.score >= 80 ? 'badge bg-success fs-5' : (review.score >= 60 ? 'badge bg-warning text-dark fs-5' : 'badge bg-danger fs-5')}"
+                                      th:text="${review.score}"></span>
+                                <span th:if="${review.score == null}" class="text-muted">暂无评分</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="text-muted">代码变更</th>
+                            <td>
+                                <span class="text-success fw-bold fs-5">+<span th:text="${review.additions ?: 0}"></span></span>
+                                <span class="mx-2">/</span>
+                                <span class="text-danger fw-bold fs-5">-<span th:text="${review.deletions ?: 0}"></span></span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="text-muted">审查时间</th>
+                            <td th:text="${#temporals.format(#temporals.createDate(review.updatedAt * 1000), 'yyyy-MM-dd HH:mm:ss')}"></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 提交信息 -->
+    <div class="card mb-4" th:if="${review.commitMessages != null and !review.commitMessages.isEmpty()}">
+        <div class="card-header">
+            <i class="bi bi-chat-left-text"></i> 提交信息
+        </div>
+        <div class="card-body">
+            <pre class="mb-0 p-3 bg-light rounded" th:text="${review.commitMessages}"></pre>
+        </div>
+    </div>
+
+    <!-- 审查结果 -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-file-earmark-text"></i> 审查结果</span>
+            <button class="btn btn-sm btn-outline-secondary" onclick="toggleRawView()">
+                <i class="bi bi-code"></i> 切换原始/渲染
+            </button>
+        </div>
+        <div class="card-body">
+            <div th:if="${review.reviewResult == null or review.reviewResult.isEmpty()}" class="text-muted text-center py-4">
+                <i class="bi bi-hourglass-split fs-1 d-block mb-2"></i>
+                暂无审查结果
+            </div>
+            <div th:if="${review.reviewResult != null and !review.reviewResult.isEmpty()}">
+                <!-- 渲染后的 Markdown -->
+                <div id="rendered-content" class="review-content"></div>
+                <!-- 原始内容 -->
+                <pre id="raw-content" class="d-none p-3 bg-light rounded" th:text="${review.reviewResult}"></pre>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script th:inline="javascript">
+    document.addEventListener('DOMContentLoaded', function() {
+        var reviewResult = /*[[${review.reviewResult}]]*/ '';
+        if (reviewResult) {
+            try {
+                document.getElementById('rendered-content').innerHTML = marked.parse(reviewResult);
+            } catch (e) {
+                document.getElementById('rendered-content').textContent = reviewResult;
+            }
+        }
+    });
+
+    function toggleRawView() {
+        var rendered = document.getElementById('rendered-content');
+        var raw = document.getElementById('raw-content');
+        if (rendered.classList.contains('d-none')) {
+            rendered.classList.remove('d-none');
+            raw.classList.add('d-none');
+        } else {
+            rendered.classList.add('d-none');
+            raw.classList.remove('d-none');
+        }
+    }
+</script>
+
+<style>
+    .review-content {
+        line-height: 1.8;
+    }
+    .review-content h1, .review-content h2, .review-content h3 {
+        margin-top: 1.5rem;
+        margin-bottom: 1rem;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 0.5rem;
+    }
+    .review-content code {
+        background-color: #f8f9fa;
+        padding: 0.2em 0.4em;
+        border-radius: 3px;
+        font-size: 0.9em;
+    }
+    .review-content pre {
+        background-color: #f8f9fa;
+        padding: 1rem;
+        border-radius: 5px;
+        overflow-x: auto;
+    }
+    .review-content pre code {
+        background: none;
+        padding: 0;
+    }
+    .review-content ul, .review-content ol {
+        padding-left: 2rem;
+    }
+    .review-content blockquote {
+        border-left: 4px solid #0d6efd;
+        padding-left: 1rem;
+        margin-left: 0;
+        color: #666;
+    }
+    .review-content table {
+        width: 100%;
+        margin-bottom: 1rem;
+        border-collapse: collapse;
+    }
+    .review-content table th, .review-content table td {
+        border: 1px solid #dee2e6;
+        padding: 0.5rem;
+    }
+</style>
+</body>
+</html>

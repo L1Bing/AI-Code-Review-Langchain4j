@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::section})}">
+<head>
+    <title>首页</title>
+</head>
+<body>
+<section>
+    <!-- 统计卡片 -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title mb-1">总审查次数</h6>
+                            <h2 class="mb-0" th:text="${totalCount}">0</h2>
+                        </div>
+                        <i class="bi bi-file-earmark-code fs-1 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title mb-1">今日审查</h6>
+                            <h2 class="mb-0" th:text="${todayCount}">0</h2>
+                        </div>
+                        <i class="bi bi-calendar-check fs-1 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-dark">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title mb-1">平均评分</h6>
+                            <h2 class="mb-0" th:text="${avgScore}">0</h2>
+                        </div>
+                        <i class="bi bi-star-fill fs-1 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title mb-1">项目数量</h6>
+                            <h2 class="mb-0" th:text="${projectCount}">0</h2>
+                        </div>
+                        <i class="bi bi-folder fs-1 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- 审查趋势图 -->
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="bi bi-graph-up"></i> 近7天审查趋势
+                </div>
+                <div class="card-body">
+                    <canvas id="trendChart" height="100"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 快捷入口 -->
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="bi bi-lightning"></i> 快捷入口
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="/dashboard/mr-reviews" class="btn btn-outline-primary">
+                            <i class="bi bi-git"></i> 查看 MR 审查记录
+                        </a>
+                        <a href="/dashboard/push-reviews" class="btn btn-outline-success">
+                            <i class="bi bi-upload"></i> 查看 Push 审查记录
+                        </a>
+                        <a href="/dashboard/statistics" class="btn btn-outline-info">
+                            <i class="bi bi-bar-chart"></i> 查看统计分析
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 最近审查记录 -->
+    <div class="card">
+        <div class="card-header">
+            <i class="bi bi-clock-history"></i> 最近审查记录
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>类型</th>
+                            <th>项目名称</th>
+                            <th>作者</th>
+                            <th>分支</th>
+                            <th>评分</th>
+                            <th>代码变更</th>
+                            <th>时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="review : ${recentReviews}">
+                            <td>
+                                <span th:if="${review.type == 'mr'}" class="badge bg-primary">MR</span>
+                                <span th:if="${review.type == 'push'}" class="badge bg-success">Push</span>
+                            </td>
+                            <td th:text="${review.projectName}"></td>
+                            <td th:text="${review.author}"></td>
+                            <td th:text="${review.branch}"></td>
+                            <td>
+                                <span th:if="${review.score != null}"
+                                      th:class="${review.score >= 80 ? 'badge bg-success' : (review.score >= 60 ? 'badge bg-warning text-dark' : 'badge bg-danger')}"
+                                      th:text="${review.score}"></span>
+                                <span th:if="${review.score == null}" class="text-muted">-</span>
+                            </td>
+                            <td>
+                                <span class="text-success">+<span th:text="${review.additions ?: 0}"></span></span>
+                                <span class="text-danger">-<span th:text="${review.deletions ?: 0}"></span></span>
+                            </td>
+                            <td th:text="${#temporals.format(#temporals.createDate(review.updatedAt * 1000), 'yyyy-MM-dd HH:mm')}"></td>
+                            <td>
+                                <a th:href="@{/dashboard/review/{type}/{id}(type=${review.type}, id=${review.id})}" class="btn btn-sm btn-outline-primary">
+                                    查看详情
+                                </a>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(recentReviews)}">
+                            <td colspan="8" class="text-center text-muted">暂无审查记录</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script th:inline="javascript">
+    document.addEventListener('DOMContentLoaded', function() {
+        var trendData = /*[[${trendData}]]*/ [];
+        var labels = trendData.map(function(item) { return item.date; });
+        var mrCounts = trendData.map(function(item) { return item.mrCount; });
+        var pushCounts = trendData.map(function(item) { return item.pushCount; });
+
+        var ctx = document.getElementById('trendChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'MR 审查',
+                    data: mrCounts,
+                    borderColor: 'rgb(13, 110, 253)',
+                    backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                    tension: 0.3,
+                    fill: true
+                }, {
+                    label: 'Push 审查',
+                    data: pushCounts,
+                    borderColor: 'rgb(25, 135, 84)',
+                    backgroundColor: 'rgba(25, 135, 84, 0.1)',
+                    tension: 0.3,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'top' }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    });
+</script>
+</body>
+</html>

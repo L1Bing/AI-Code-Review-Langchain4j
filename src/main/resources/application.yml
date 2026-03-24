@@ -1,0 +1,84 @@
+server:
+  port: 5001
+
+spring:
+  datasource:
+    url: jdbc:sqlserver://127.0.0.1:1433;databaseName=code_review;encrypt=true;trustServerCertificate=true
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+    username: sa
+    password: 1
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    database-platform: org.hibernate.dialect.SQLServerDialect
+  thymeleaf:
+    prefix: classpath:/templates/
+    suffix: .html
+    cache: false
+
+# 应用自定义配置
+app:
+  # LLM 配置
+  llm:
+    provider: qwen  # openai, deepseek, anthropic, qwen, ollama
+
+  # 审查配置
+  review:
+    supported-extensions: .java,.py,.php,.go,.js,.ts,.jsx,.tsx,.vue,.css,.scss,.html,.xml,.yml,.yaml,.json,.sql,.sh,.bat,.c,.cc,.cpp,.h,.hpp,.cs,.rb,.rs,.swift,.kt,.scala,.m
+    max-tokens: 10000
+    style: professional  # professional, sarcastic, gentle, humorous
+
+  # Push 审查
+  push:
+    review-enabled: true
+
+  # MR 审查
+  merge:
+    review-only-protected-branches: false
+
+  # GitLab 配置
+  gitlab:
+    url: ""
+    access-token: ""
+
+  # 飞书配置
+  feishu:
+    enabled: false
+    webhook-url: ""
+    webhook-urls: {}
+
+  # 轮询配置
+  polling:
+    enabled: false
+    interval-seconds: 300
+    project-ids: []
+    branches: []
+
+
+
+# LangChain4j 配置 - OpenAI 兼容 (用于 OpenAI/DeepSeek/Qwen)
+# 当前使用千问(Qwen)模型，配置如下：
+langchain4j:
+  open-ai:
+    chat-model:
+      api-key: sk-03b827dfe0ae47779fad9357119f914a  # 千问 API Key
+      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1  # 千问兼容端点
+      model-name: qwen-max  # 千问模型: qwen-coder-plus, qwen-plus, qwen-turbo, qwen-max
+      log-requests: false
+      log-responses: false
+  anthropic:
+    chat-model:
+      api-key: ${ANTHROPIC_API_KEY:demo}
+      model-name: ${ANTHROPIC_API_MODEL:claude-sonnet-4-5-20250929}
+      max-tokens: ${ANTHROPIC_MAX_TOKENS:4096}
+
+logging:
+  level:
+    com.codereview: DEBUG
+  file:
+    name: log/app.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 3

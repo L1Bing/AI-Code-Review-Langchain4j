@@ -1,0 +1,158 @@
+锘?* AI Code Review Dashboard 鑷畾涔夋牱寮?*/
+
+/* 鍏ㄥ眬鏍峰紡 */
+body {
+    background-color: #f5f7fa;
+    min-height: 100vh;
+}
+
+/* 瀵艰埅鏍?*/
+.navbar {
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.navbar-brand {
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+
+.nav-link.active {
+    background-color: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+}
+
+/* 鍗＄墖鏍峰紡 */
+.card {
+    border: none;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    border-radius: 8px;
+}
+
+.card-header {
+    background-color: #fff;
+    border-bottom: 1px solid #eee;
+    font-weight: 500;
+}
+
+/* 缁熻鍗＄墖 */
+.card.bg-primary,
+.card.bg-success,
+.card.bg-warning,
+.card.bg-info {
+    transition: transform 0.2s ease;
+}
+
+.card.bg-primary:hover,
+.card.bg-success:hover,
+.card.bg-warning:hover,
+.card.bg-info:hover {
+    transform: translateY(-2px);
+}
+
+/* 琛ㄦ牸鏍峰紡 */
+.table {
+    margin-bottom: 0;
+}
+
+.table th {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.table tbody tr {
+    transition: background-color 0.15s ease;
+}
+
+.table-hover tbody tr:hover {
+    background-color: #f8f9fa;
+}
+
+/* 寰界珷鏍峰紡 */
+.badge {
+    font-weight: 500;
+}
+
+/* 鍒嗛〉鏍峰紡 */
+.pagination {
+    margin-bottom: 0.5rem;
+}
+
+.page-link {
+    color: #333;
+    border-color: #dee2e6;
+}
+
+.page-item.active .page-link {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+}
+
+/* 鎸夐挳鏍峰紡 */
+.btn-outline-primary:hover,
+.btn-outline-success:hover,
+.btn-outline-secondary:hover {
+    transform: translateY(-1px);
+    transition: transform 0.15s ease;
+}
+
+/* 椤佃剼 */
+.footer {
+    margin-top: auto;
+}
+
+/* 琛ㄥ崟鏍峰紡 */
+.form-control:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.15);
+}
+
+/* 鍝嶅簲寮忚皟鏁?*/
+@media (max-width: 768px) {
+    .card.bg-primary h2,
+    .card.bg-success h2,
+    .card.bg-warning h2,
+    .card.bg-info h2 {
+        font-size: 1.5rem;
+    }
+    
+    .table {
+        font-size: 0.875rem;
+    }
+    
+    .btn-sm {
+        padding: 0.2rem 0.4rem;
+        font-size: 0.75rem;
+    }
+}
+
+/* 鍔犺浇鍔ㄧ敾 */
+.loading {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid #f3f3f3;
+    border-top: 2px solid #0d6efd;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* 浠ｇ爜鏍峰紡 */
+pre {
+    background-color: #f8f9fa;
+    border-radius: 6px;
+    font-size: 0.875rem;
+}
+
+code {
+    color: #e83e8c;
+}
+
+/* 鍥捐〃瀹瑰櫒 */
+canvas {
+    max-width: 100%;
+}

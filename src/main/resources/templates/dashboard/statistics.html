@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::section})}">
+<head>
+    <title>统计分析</title>
+</head>
+<body>
+<section>
+    <h4 class="mb-4"><i class="bi bi-bar-chart"></i> 统计分析</h4>
+
+    <!-- 趋势图 -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-graph-up"></i> 近30天审查趋势
+        </div>
+        <div class="card-body">
+            <canvas id="trendChart" height="80"></canvas>
+        </div>
+    </div>
+
+    <!-- 项目统计表格 -->
+    <div class="card">
+        <div class="card-header">
+            <i class="bi bi-folder"></i> 项目统计
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>项目名称</th>
+                            <th class="text-center">MR 审查数</th>
+                            <th class="text-center">Push 审查数</th>
+                            <th class="text-center">总审查次数</th>
+                            <th class="text-center">平均评分</th>
+                            <th class="text-center">代码变更量</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="stat : ${projectStats}">
+                            <td>
+                                <i class="bi bi-folder2 text-primary me-1"></i>
+                                <span th:text="${stat.projectName}"></span>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-primary" th:text="${stat.mrCount ?: 0}"></span>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-success" th:text="${stat.pushCount ?: 0}"></span>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-secondary" th:text="${stat.totalCount}"></span>
+                            </td>
+                            <td class="text-center">
+                                <span th:if="${stat.avgScore != null and stat.avgScore > 0}"
+                                      th:class="${stat.avgScore >= 80 ? 'badge bg-success' : (stat.avgScore >= 60 ? 'badge bg-warning text-dark' : 'badge bg-danger')}"
+                                      th:text="${#numbers.formatDecimal(stat.avgScore, 1, 1)}"></span>
+                                <span th:if="${stat.avgScore == null or stat.avgScore == 0}" class="text-muted">-</span>
+                            </td>
+                            <td class="text-center">
+                                <span class="text-success fw-bold">+<span th:text="${stat.totalAdditions ?: 0}"></span></span>
+                                <span class="mx-1">/</span>
+                                <span class="text-danger fw-bold">-<span th:text="${stat.totalDeletions ?: 0}"></span></span>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(projectStats)}">
+                            <td colspan="6" class="text-center text-muted py-4">
+                                <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                                暂无统计数据
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script th:inline="javascript">
+    document.addEventListener('DOMContentLoaded', function() {
+        var trendData = /*[[${trendData}]]*/ [];
+        var labels = trendData.map(function(item) { return item.date; });
+        var mrCounts = trendData.map(function(item) { return item.mrCount; });
+        var pushCounts = trendData.map(function(item) { return item.pushCount; });
+        var totalCounts = trendData.map(function(item) { return item.totalCount; });
+
+        var ctx = document.getElementById('trendChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'MR 审查',
+                    data: mrCounts,
+                    backgroundColor: 'rgba(13, 110, 253, 0.7)',
+                    borderColor: 'rgb(13, 110, 253)',
+                    borderWidth: 1
+                }, {
+                    label: 'Push 审查',
+                    data: pushCounts,
+                    backgroundColor: 'rgba(25, 135, 84, 0.7)',
+                    borderColor: 'rgb(25, 135, 84)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'top' }
+                },
+                scales: {
+                    x: { stacked: true },
+                    y: { stacked: true, beginAtZero: true }
+                }
+            }
+        });
+    });
+</script>
+</body>
+</html>
