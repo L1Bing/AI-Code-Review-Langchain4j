@@ -1,21 +1,21 @@
 package com.codereview.service;
 
 import com.codereview.config.AppProperties;
+import com.codereview.mapper.PollingStateMapper;
 import com.codereview.model.entity.PollingState;
-import com.codereview.repository.PollingStateRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import com.codereview.event.PushReviewedEvent;
+import com.codereview.model.dto.PushReviewDTO;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * GitLab 轮询服务
@@ -29,8 +29,7 @@ public class GitLabPollingService {
     private final AppProperties appProperties;
     private final GitLabService gitLabService;
     private final CodeReviewService codeReviewService;
-    private final FeishuNotifyService feishuNotifyService;
-    private final PollingStateRepository pollingStateRepository;
+    private final PollingStateMapper pollingStateMapper;
     private final ApplicationEventPublisher eventPublisher;
 
     private static final DateTimeFormatter ISO_FORMATTER = DateTimeFormatter.ISO_INSTANT;
@@ -120,15 +119,14 @@ public class GitLabPollingService {
         log.debug("轮询项目 {} 分支 {}", projectId, branch);
 
         // 获取上次轮询状态
-        Optional<PollingState> stateOpt = pollingStateRepository.findByProjectIdAndBranch(projectId, branch);
+        PollingState stateOpt = pollingStateMapper.findByProjectIdAndBranch(projectId, branch);
         String since = null;
-        boolean isFirstPoll = stateOpt.isEmpty();
 
-        if (stateOpt.isPresent()) {
-            PollingState state = stateOpt.get();
+
+        if (stateOpt != null) {
             // 将 lastPolledAt (Unix timestamp) 转换为 ISO 8601 格式
-            if (state.getLastPolledAt() != null) {
-                since = Instant.ofEpochSecond(state.getLastPolledAt())
+            if (stateOpt.getLastPolledAt() != null) {
+                since = Instant.ofEpochSecond(stateOpt.getLastPolledAt())
                         .atOffset(ZoneOffset.UTC)
                         .format(DateTimeFormatter.ISO_INSTANT);
             }
@@ -145,7 +143,7 @@ public class GitLabPollingService {
         log.info("项目 {} 分支 {} 发现 {} 个新提交", projectId, branch, commits.size());
 
         // 首次轮询只记录状态，不审查（避免全量审查历史提交）
-        if (isFirstPoll) {
+        if (stateOpt == null) {
             log.info("项目 {} 分支 {} 首次轮询，只记录状态，不进行审查", projectId, branch);
             if (!commits.isEmpty()) {
                 String latestCommitId = (String) commits.get(0).get("id");
@@ -167,7 +165,7 @@ public class GitLabPollingService {
     /**
      * 处理新提交 - 进行代码审查
      */
-    private void processNewCommits(String gitlabUrl, String token, String projectId, String branch, 
+    private void processNewCommits(String gitlabUrl, String token, String projectId, String branch,
                                    List<Map<String, Object>> commits) {
         for (Map<String, Object> commit : commits) {
             try {
@@ -176,7 +174,7 @@ public class GitLabPollingService {
                 log.info("审查提交: {} - {}", sha, message != null ? message.substring(0, Math.min(50, message.length())) : "");
 
                 // 获取 commit diff
-                List<Map<String, Object>> diffs = gitLabService.getCommitDiff(gitlabUrl, token, Integer.parseInt(projectId), sha);
+                List<Map<String, Object>> diffs = gitLabService.getCommitDiff(gitlabUrl, token, projectId, sha);
 
                 // 过滤文件
                 List<Map<String, Object>> filteredChanges = gitLabService.filterChanges(diffs);
@@ -185,26 +183,60 @@ public class GitLabPollingService {
                     continue;
                 }
 
+                // 统计行数
+                int additions = 0, deletions = 0;
+                for (Map<String, Object> change : filteredChanges) {
+                    Object a = change.get("additions");
+                    Object d = change.get("deletions");
+                    additions += a instanceof Number ? ((Number) a).intValue() : 0;
+                    deletions += d instanceof Number ? ((Number) d).intValue() : 0;
+                }
+
                 // 格式化变更文本
                 String changesText = gitLabService.formatChangesText(filteredChanges);
                 String commitsText = gitLabService.formatCommitsText(List.of(commit));
 
                 // 代码审查
                 String reviewResult = codeReviewService.reviewCode(changesText, commitsText);
+                int score = codeReviewService.parseReviewScore(reviewResult);
 
                 // 回写 commit comment
-                gitLabService.addCommitComment(gitlabUrl, token, Integer.parseInt(projectId), sha, reviewResult);
+                if (appProperties.getGitlab().isCommentEnabled()) {
+                    gitLabService.addCommitComment(gitlabUrl, token, projectId, sha, reviewResult);
+                    log.debug("已将审查结果评论到 Commit: sha={}", sha);
+                }
 
-                // 发送飞书通知
-                int score = codeReviewService.parseReviewScore(reviewResult);
-                String title = String.format("代码审查 - %s (分数: %d)", sha.substring(0, 8), score);
-                feishuNotifyService.sendMessage(reviewResult, "markdown", title, projectId, null);
+                // 获取作者信息
+                Object authorName = commit.get("author_name");
+                String author = authorName != null ? authorName.toString() : projectId;
 
+                // 构建 DTO，发布事件（由 ReviewEventListener 统一处理写库和飞书通知）
+                PushReviewDTO.CommitInfo commitInfo = PushReviewDTO.CommitInfo.builder()
+                        .message(message)
+                        .author(author)
+                        .timestamp((String) commit.get("created_at"))
+                        .url((String) commit.get("web_url"))
+                        .build();
+
+                PushReviewDTO dto = PushReviewDTO.builder()
+                        .projectName(projectId)
+                        .author(author)
+                        .branch(branch)
+                        .reviewResult(reviewResult)
+                        .score(score)
+                        .additions(additions)
+                        .deletions(deletions)
+                        .updatedAt(System.currentTimeMillis() / 1000)
+                        .commits(List.of(commitInfo))
+                        .urlSlug(null)
+                        .build();
+
+                eventPublisher.publishEvent(new PushReviewedEvent(this, dto));
                 log.info("提交 {} 审查完成，评分: {}", sha, score);
+
             } catch (Exception e) {
                 String sha = (String) commit.get("id");
                 log.error("处理提交 {} 失败", sha, e);
-                // 继续处理下一个提交
             }
         }
     }
@@ -213,24 +245,23 @@ public class GitLabPollingService {
      * 更新轮询状态
      */
     private void updatePollingState(String projectId, String branch, String lastCommitId) {
-        Optional<PollingState> existing = pollingStateRepository.findByProjectIdAndBranch(projectId, branch);
-        
-        PollingState state;
-        if (existing.isPresent()) {
-            state = existing.get();
-            state.setLastCommitId(lastCommitId);
-            state.setLastPolledAt(Instant.now().getEpochSecond());
+        PollingState existing = pollingStateMapper.findByProjectIdAndBranch(projectId, branch);
+
+        if (existing != null) {
+            existing.setLastCommitId(lastCommitId);
+            existing.setLastPolledAt(Instant.now().getEpochSecond());
+            pollingStateMapper.updateById(existing);
         } else {
-            state = PollingState.builder()
+            PollingState state = PollingState.builder()
                     .projectId(projectId)
                     .branch(branch)
                     .lastCommitId(lastCommitId)
                     .lastPolledAt(Instant.now().getEpochSecond())
                     .build();
+            pollingStateMapper.insert(state);
         }
 
-        pollingStateRepository.save(state);
-        log.debug("更新轮询状态: projectId={}, branch={}, lastCommitId={}", 
+        log.debug("更新轮询状态: projectId={}, branch={}, lastCommitId={}",
                 projectId, branch, lastCommitId);
     }
 }

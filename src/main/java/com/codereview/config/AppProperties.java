@@ -78,6 +78,8 @@ public class AppProperties {
         private String url = "";
         /** GitLab Access Token */
         private String accessToken = "";
+        /** 是否启用评论功能（回写到 GitLab） */
+        private boolean commentEnabled = false;
     }
 
     /** 飞书配置 */

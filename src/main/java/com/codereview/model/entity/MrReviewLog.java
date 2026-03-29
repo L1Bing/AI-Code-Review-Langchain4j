@@ -1,6 +1,8 @@
 package com.codereview.model.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,41 +12,31 @@ import lombok.NoArgsConstructor;
  * MR 审查日志实体
  */
 @Data
-@Entity
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Table(name = "mr_review_log", indexes = {
-    @Index(name = "idx_mr_updated_at", columnList = "updatedAt")
-})
+@TableName("mr_review_log")
 public class MrReviewLog {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @TableId(type = IdType.AUTO)
     private Long id;
 
     /** 项目名称 */
-    @Column(nullable = false)
     private String projectName;
 
     /** 提交作者 */
-    @Column(nullable = false)
     private String author;
 
     /** 源分支 */
-    @Column(nullable = false)
     private String sourceBranch;
 
     /** 目标分支 */
-    @Column(nullable = false)
     private String targetBranch;
 
     /** 更新时间 (Unix timestamp) */
-    @Column(nullable = false)
     private Long updatedAt;
 
     /** 提交信息 */
-    @Column(columnDefinition = "NVARCHAR(MAX)")
     private String commitMessages;
 
     /** 审查评分 */
@@ -54,7 +46,6 @@ public class MrReviewLog {
     private String url;
 
     /** 审查结果 */
-    @Column(columnDefinition = "NVARCHAR(MAX)")
     private String reviewResult;
 
     /** 新增行数 */

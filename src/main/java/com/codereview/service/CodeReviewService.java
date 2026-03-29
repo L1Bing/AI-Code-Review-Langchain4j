@@ -85,10 +85,21 @@ public class CodeReviewService {
             SystemMessage systemMsg = SystemMessage.from(systemPrompt);
             UserMessage userMsg = UserMessage.from(userPrompt);
 
+            // 打印发送给 LLM 的内容
+            log.info("========== LLM 请求内容 ==========");
+            log.info("System Prompt:\n{}", systemPrompt);
+            log.info("User Prompt:\n{}", userPrompt);
+            log.info("==================================");
+
             // 调用 LLM
             log.debug("调用 LLM 审查代码...");
             ChatResponse response = chatLanguageModel.chat(systemMsg, userMsg);
             String result = response.aiMessage().text();
+
+            // 打印 LLM 返回的结果
+            log.info("========== LLM 响应内容 ==========");
+            log.info("Response:\n{}", result);
+            log.info("==================================");
 
             // 清理结果
             result = cleanReviewResult(result);

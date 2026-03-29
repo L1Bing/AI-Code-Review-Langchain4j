@@ -1,12 +1,12 @@
-锘?* AI Code Review Dashboard 鑷畾涔夋牱寮?*/
+/* AI Code Review Dashboard 自定义样式 */
 
-/* 鍏ㄥ眬鏍峰紡 */
+/* 全局样式 */
 body {
     background-color: #f5f7fa;
     min-height: 100vh;
 }
 
-/* 瀵艰埅鏍?*/
+/* 导航栏 */
 .navbar {
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
@@ -21,7 +21,7 @@ body {
     border-radius: 4px;
 }
 
-/* 鍗＄墖鏍峰紡 */
+/* 卡片样式 */
 .card {
     border: none;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
@@ -34,7 +34,7 @@ body {
     font-weight: 500;
 }
 
-/* 缁熻鍗＄墖 */
+/* 统计卡片 */
 .card.bg-primary,
 .card.bg-success,
 .card.bg-warning,
@@ -49,7 +49,7 @@ body {
     transform: translateY(-2px);
 }
 
-/* 琛ㄦ牸鏍峰紡 */
+/* 表格样式 */
 .table {
     margin-bottom: 0;
 }
@@ -67,12 +67,12 @@ body {
     background-color: #f8f9fa;
 }
 
-/* 寰界珷鏍峰紡 */
+/* 徽章样式 */
 .badge {
     font-weight: 500;
 }
 
-/* 鍒嗛〉鏍峰紡 */
+/* 分页样式 */
 .pagination {
     margin-bottom: 0.5rem;
 }
@@ -87,7 +87,7 @@ body {
     border-color: #0d6efd;
 }
 
-/* 鎸夐挳鏍峰紡 */
+/* 按钮样式 */
 .btn-outline-primary:hover,
 .btn-outline-success:hover,
 .btn-outline-secondary:hover {
@@ -95,18 +95,18 @@ body {
     transition: transform 0.15s ease;
 }
 
-/* 椤佃剼 */
+/* 页脚 */
 .footer {
     margin-top: auto;
 }
 
-/* 琛ㄥ崟鏍峰紡 */
+/* 表单样式 */
 .form-control:focus {
     border-color: #0d6efd;
     box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.15);
 }
 
-/* 鍝嶅簲寮忚皟鏁?*/
+/* 响应式调整 */
 @media (max-width: 768px) {
     .card.bg-primary h2,
     .card.bg-success h2,
@@ -125,7 +125,7 @@ body {
     }
 }
 
-/* 鍔犺浇鍔ㄧ敾 */
+/* 加载动画 */
 .loading {
     display: inline-block;
     width: 1rem;
@@ -141,7 +141,7 @@ body {
     100% { transform: rotate(360deg); }
 }
 
-/* 浠ｇ爜鏍峰紡 */
+/* 代码样式 */
 pre {
     background-color: #f8f9fa;
     border-radius: 6px;
@@ -152,7 +152,7 @@ code {
     color: #e83e8c;
 }
 
-/* 鍥捐〃瀹瑰櫒 */
+/* 图表容器 */
 canvas {
     max-width: 100%;
 }

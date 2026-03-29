@@ -3,19 +3,32 @@ server:
 
 spring:
   datasource:
-    url: jdbc:sqlserver://127.0.0.1:1433;databaseName=code_review;encrypt=true;trustServerCertificate=true
-    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+    url: jdbc:h2:file:./data/code_review;DB_CLOSE_DELAY=-1;MODE=MySQL;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
     username: sa
-    password: 1
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: false
-    database-platform: org.hibernate.dialect.SQLServerDialect
+    password:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
   thymeleaf:
     prefix: classpath:/templates/
     suffix: .html
     cache: false
+
+mybatis-plus:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.codereview.model.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
 
 # 应用自定义配置
 app:
@@ -39,8 +52,9 @@ app:
 
   # GitLab 配置
   gitlab:
-    url: ""
+    url: "http://127.0.0.1:9980"
     access-token: ""
+    comment-enabled: false
 
   # 飞书配置
   feishu:
@@ -50,10 +64,13 @@ app:
 
   # 轮询配置
   polling:
-    enabled: false
-    interval-seconds: 300
-    project-ids: []
-    branches: []
+    enabled: true
+    interval-seconds: 60
+    project-ids:
+      - "gitlab-instance-d1b563d9/code-review-test"
+    branches:
+      - "main"
+      - "master"
 
 
 
@@ -62,9 +79,9 @@ app:
 langchain4j:
   open-ai:
     chat-model:
-      api-key: sk-03b827dfe0ae47779fad9357119f914a  # 千问 API Key
-      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1  # 千问兼容端点
-      model-name: qwen-max  # 千问模型: qwen-coder-plus, qwen-plus, qwen-turbo, qwen-max
+      api-key:
+      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      model-name: qwen-max
       log-requests: false
       log-responses: false
   anthropic:

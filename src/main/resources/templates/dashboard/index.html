@@ -136,7 +136,7 @@
                                 <span class="text-success">+<span th:text="${review.additions ?: 0}"></span></span>
                                 <span class="text-danger">-<span th:text="${review.deletions ?: 0}"></span></span>
                             </td>
-                            <td th:text="${#temporals.format(#temporals.createDate(review.updatedAt * 1000), 'yyyy-MM-dd HH:mm')}"></td>
+                            <td th:text="${#temporals.format(T(java.time.Instant).ofEpochSecond(review.updatedAt).atZone(T(java.time.ZoneId).systemDefault()).toLocalDateTime(), 'yyyy-MM-dd HH:mm')}"></td>
                             <td>
                                 <a th:href="@{/dashboard/review/{type}/{id}(type=${review.type}, id=${review.id})}" class="btn btn-sm btn-outline-primary">
                                     查看详情

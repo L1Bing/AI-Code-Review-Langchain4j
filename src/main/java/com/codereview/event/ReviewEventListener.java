@@ -1,11 +1,11 @@
 package com.codereview.event;
 
+import com.codereview.mapper.MrReviewLogMapper;
+import com.codereview.mapper.PushReviewLogMapper;
 import com.codereview.model.dto.MergeRequestReviewDTO;
 import com.codereview.model.dto.PushReviewDTO;
 import com.codereview.model.entity.MrReviewLog;
 import com.codereview.model.entity.PushReviewLog;
-import com.codereview.repository.MrReviewLogRepository;
-import com.codereview.repository.PushReviewLogRepository;
 import com.codereview.service.FeishuNotifyService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,8 +25,8 @@ import java.util.stream.Collectors;
 public class ReviewEventListener {
 
     private final FeishuNotifyService feishuNotifyService;
-    private final MrReviewLogRepository mrReviewLogRepository;
-    private final PushReviewLogRepository pushReviewLogRepository;
+    private final MrReviewLogMapper mrReviewLogMapper;
+    private final PushReviewLogMapper pushReviewLogMapper;
 
     /**
      * 处理 MR 审查完成事件
@@ -65,7 +65,7 @@ public class ReviewEventListener {
                     .deletions(dto.getDeletions())
                     .updatedAt(dto.getUpdatedAt())
                     .build();
-            mrReviewLogRepository.save(reviewLog);
+            mrReviewLogMapper.insert(reviewLog);
             log.info("MR 审查记录保存成功: project={}, id={}", dto.getProjectName(), reviewLog.getId());
         } catch (Exception e) {
             log.error("MR 审查记录保存失败: project={}", dto.getProjectName(), e);
@@ -106,7 +106,7 @@ public class ReviewEventListener {
                     .deletions(dto.getDeletions())
                     .updatedAt(dto.getUpdatedAt())
                     .build();
-            pushReviewLogRepository.save(reviewLog);
+            pushReviewLogMapper.insert(reviewLog);
             log.info("Push 审查记录保存成功: project={}, id={}", dto.getProjectName(), reviewLog.getId());
         } catch (Exception e) {
             log.error("Push 审查记录保存失败: project={}", dto.getProjectName(), e);

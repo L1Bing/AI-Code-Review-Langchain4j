@@ -72,11 +72,17 @@
                                 <span class="mx-1">/</span>
                                 <span class="text-danger fw-bold">-<span th:text="${review.deletions ?: 0}"></span></span>
                             </td>
-                            <td th:text="${#temporals.format(#temporals.createDate(review.updatedAt * 1000), 'yyyy-MM-dd HH:mm')}"></td>
+                            <td th:text="${#temporals.format(T(java.time.Instant).ofEpochSecond(review.updatedAt).atZone(T(java.time.ZoneId).systemDefault()).toLocalDateTime(), 'yyyy-MM-dd HH:mm')}"></td>
                             <td>
                                 <a th:href="@{/dashboard/review/mr/{id}(id=${review.id})}" class="btn btn-sm btn-outline-primary">
                                     <i class="bi bi-eye"></i> 详情
                                 </a>
+                                <button class="btn btn-sm btn-outline-warning ms-1"
+                                        th:attr="data-id=${review.id}"
+                                        onclick="quickReReview('mr', this)"
+                                        title="重新审查">
+                                    <i class="bi bi-arrow-clockwise"></i>
+                                </button>
                             </td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(reviews)}">
@@ -114,6 +120,34 @@
             第 <span th:text="${currentPage + 1}"></span> 页 / 共 <span th:text="${totalPages}"></span> 页
         </div>
     </nav>
+
+<script>
+    function quickReReview(type, btn) {
+        var id = btn.dataset.id;
+        if (!confirm('确认对该记录重新执行 AI 审查？将覆盖现有审查结果。')) return;
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+        fetch('/dashboard/review/' + type + '/' + id + '/re-review', { method: 'POST' })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.success) {
+                alert('重新审查完成，新评分：' + data.score + ' 分');
+                location.reload();
+            } else {
+                alert('重新审查失败：' + data.message);
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i>';
+            }
+        })
+        .catch(function(err) {
+            alert('请求失败：' + err.message);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i>';
+        });
+    }
+</script>
 </section>
 </body>
 </html>

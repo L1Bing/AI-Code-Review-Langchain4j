@@ -3,9 +3,9 @@ package com.codereview.service;
 import com.codereview.config.AppProperties;
 import com.codereview.event.MergeRequestReviewedEvent;
 import com.codereview.event.PushReviewedEvent;
+import com.codereview.mapper.MrReviewLogMapper;
 import com.codereview.model.dto.MergeRequestReviewDTO;
 import com.codereview.model.dto.PushReviewDTO;
-import com.codereview.repository.MrReviewLogRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -26,7 +26,7 @@ public class WebhookProcessor {
 
     private final GitLabService gitLabService;
     private final CodeReviewService codeReviewService;
-    private final MrReviewLogRepository mrReviewLogRepository;
+    private final MrReviewLogMapper mrReviewLogMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final AppProperties appProperties;
 
@@ -47,7 +47,7 @@ public class WebhookProcessor {
             }
 
             Integer mrIid = getInteger(objectAttributes, "iid");
-            Integer projectId = getInteger(objectAttributes, "target_project_id");
+            String targetProjectId = String.valueOf(getInteger(objectAttributes, "target_project_id"));
             String action = (String) objectAttributes.get("action");
             String sourceBranch = (String) objectAttributes.get("source_branch");
             String targetBranch = (String) objectAttributes.get("target_branch");
@@ -82,22 +82,22 @@ public class WebhookProcessor {
 
             // 3. 受保护分支检
             if (appProperties.getMerge().isReviewOnlyProtectedBranches()) {
-                List<String> protectedBranches = gitLabService.getProtectedBranches(gitlabUrl, token, projectId);
+                List<String> protectedBranches = gitLabService.getProtectedBranches(gitlabUrl, token, targetProjectId);
                 if (!protectedBranches.contains(targetBranch)) {
                     log.info("目标分支不是受保护分支，跳过审查: targetBranch={}", targetBranch);
                     return;
                 }
             }
 
-            // 4. 去重检
-            if (mrReviewLogRepository.findByProjectNameAndSourceBranchAndTargetBranchAndLastCommitId(
-                    projectName, sourceBranch, targetBranch, lastCommitId).isPresent()) {
+            // 4. 去重检查
+            if (mrReviewLogMapper.findByProjectNameAndSourceBranchAndTargetBranchAndLastCommitId(
+                    projectName, sourceBranch, targetBranch, lastCommitId) != null) {
                 log.info("MR 已审查过，跳过: project={}, lastCommitId={}", projectName, lastCommitId);
                 return;
             }
 
             // 5. 获取 MR Changes
-            List<Map<String, Object>> changes = gitLabService.getMergeRequestChanges(gitlabUrl, token, projectId, mrIid);
+            List<Map<String, Object>> changes = gitLabService.getMergeRequestChanges(gitlabUrl, token, targetProjectId, mrIid);
             if (changes.isEmpty()) {
                 log.warn("MR 没有变更内容: project={}, mrIid={}", projectName, mrIid);
                 return;
@@ -119,7 +119,7 @@ public class WebhookProcessor {
             }
 
             // 8. 获取提交列表
-            List<Map<String, Object>> commits = gitLabService.getMergeRequestCommits(gitlabUrl, token, projectId, mrIid);
+            List<Map<String, Object>> commits = gitLabService.getMergeRequestCommits(gitlabUrl, token, targetProjectId, mrIid);
 
             // 9. 格式化文件
             String changesText = gitLabService.formatChangesText(filteredChanges);
@@ -130,7 +130,12 @@ public class WebhookProcessor {
             int score = codeReviewService.parseReviewScore(reviewResult);
 
             // 11. 回写 MR Notes
-            gitLabService.addMergeRequestNote(gitlabUrl, token, projectId, mrIid, reviewResult);
+            if (appProperties.getGitlab().isCommentEnabled()) {
+                gitLabService.addMergeRequestNote(gitlabUrl, token, targetProjectId, mrIid, reviewResult);
+                log.debug("已将审查结果评论到 MR: project={}, mrIid={}", projectName, mrIid);
+            } else {
+                log.debug("GitLab 评论功能未启用，跳过 MR 评论");
+            }
 
             // 12. 构建 DTO 并发布事件
             List<MergeRequestReviewDTO.CommitInfo> commitInfoList = commits.stream()
@@ -189,7 +194,7 @@ public class WebhookProcessor {
             String branch = extractBranchName(ref);
 
             Map<String, Object> project = getNestedValue(webhookData, "project");
-            Integer projectId = project != null ? getInteger(project, "id") : null;
+            String projectId = project != null ? String.valueOf(getInteger(project, "id")) : null;
             String projectName = project != null ?
                     (String) project.getOrDefault("name", project.get("path_with_namespace")) : "unknown";
 
@@ -262,7 +267,12 @@ public class WebhookProcessor {
             int score = codeReviewService.parseReviewScore(reviewResult);
 
             // 8. 回写 Commit Notes
-            gitLabService.addCommitComment(gitlabUrl, token, projectId, afterSha, reviewResult);
+            if (appProperties.getGitlab().isCommentEnabled()) {
+                gitLabService.addCommitComment(gitlabUrl, token, projectId, afterSha, reviewResult);
+                log.debug("已将审查结果评论到 Commit: project={}, sha={}", projectName, afterSha);
+            } else {
+                log.debug("GitLab 评论功能未启用，跳过 Commit 评论");
+            }
 
             // 9. 构建 DTO 并发布事件
             List<PushReviewDTO.CommitInfo> commitInfoList = new ArrayList<>();

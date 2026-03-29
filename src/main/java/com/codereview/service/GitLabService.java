@@ -37,9 +37,11 @@ public class GitLabService {
      * 获取 MR 变更列表（含 diff）
      * GET /api/v4/projects/{projectId}/merge_requests/{mrIid}/changes?access_raw_diffs=true
      * 带重试机制：3次重试，每次间隔10秒
+     * @param projectId 项目ID或URL编码的项目路径
      */
-    public List<Map<String, Object>> getMergeRequestChanges(String gitlabUrl, String token, int projectId, int mrIid) {
-        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + projectId 
+    public List<Map<String, Object>> getMergeRequestChanges(String gitlabUrl, String token, String projectId, int mrIid) {
+        String encodedProjectId = encodeProjectId(projectId);
+        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + encodedProjectId
                 + "/merge_requests/" + mrIid + "/changes?access_raw_diffs=true";
         String resolvedToken = resolveToken(token);
 
@@ -76,9 +78,11 @@ public class GitLabService {
     /**
      * 获取 MR 提交列表
      * GET /api/v4/projects/{projectId}/merge_requests/{mrIid}/commits
+     * @param projectId 项目ID或URL编码的项目路径
      */
-    public List<Map<String, Object>> getMergeRequestCommits(String gitlabUrl, String token, int projectId, int mrIid) {
-        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + projectId 
+    public List<Map<String, Object>> getMergeRequestCommits(String gitlabUrl, String token, String projectId, int mrIid) {
+        String encodedProjectId = encodeProjectId(projectId);
+        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + encodedProjectId
                 + "/merge_requests/" + mrIid + "/commits";
         String resolvedToken = resolveToken(token);
 
@@ -93,9 +97,11 @@ public class GitLabService {
     /**
      * 回写审查结果到 MR Notes
      * POST /api/v4/projects/{projectId}/merge_requests/{mrIid}/notes
+     * @param projectId 项目ID或URL编码的项目路径
      */
-    public void addMergeRequestNote(String gitlabUrl, String token, int projectId, int mrIid, String reviewResult) {
-        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + projectId 
+    public void addMergeRequestNote(String gitlabUrl, String token, String projectId, int mrIid, String reviewResult) {
+        String encodedProjectId = encodeProjectId(projectId);
+        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + encodedProjectId
                 + "/merge_requests/" + mrIid + "/notes";
         String resolvedToken = resolveToken(token);
 
@@ -111,9 +117,11 @@ public class GitLabService {
     /**
      * 获取受保护分支列表
      * GET /api/v4/projects/{projectId}/protected_branches
+     * @param projectId 项目ID或URL编码的项目路径
      */
-    public List<String> getProtectedBranches(String gitlabUrl, String token, int projectId) {
-        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + projectId + "/protected_branches";
+    public List<String> getProtectedBranches(String gitlabUrl, String token, String projectId) {
+        String encodedProjectId = encodeProjectId(projectId);
+        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + encodedProjectId + "/protected_branches";
         String resolvedToken = resolveToken(token);
 
         try {
@@ -133,9 +141,12 @@ public class GitLabService {
     /**
      * 获取单个 commit 的 diff
      * GET /api/v4/projects/{projectId}/repository/commits/{sha}/diff
+     * @param projectId 项目ID或URL编码的项目路径
      */
-    public List<Map<String, Object>> getCommitDiff(String gitlabUrl, String token, int projectId, String sha) {
-        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + projectId 
+    public List<Map<String, Object>> getCommitDiff(String gitlabUrl, String token, String projectId, String sha) {
+        // URL 编码项目ID（支持路径格式如 group/project）
+        String encodedProjectId = encodeProjectId(projectId);
+        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + encodedProjectId
                 + "/repository/commits/" + sha + "/diff";
         String resolvedToken = resolveToken(token);
 
@@ -150,9 +161,11 @@ public class GitLabService {
     /**
      * 比较两个 commit 之间的差异
      * GET /api/v4/projects/{projectId}/repository/compare?from={from}&to={to}
+     * @param projectId 项目ID或URL编码的项目路径
      */
-    public Map<String, Object> repositoryCompare(String gitlabUrl, String token, int projectId, String from, String to) {
-        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + projectId 
+    public Map<String, Object> repositoryCompare(String gitlabUrl, String token, String projectId, String from, String to) {
+        String encodedProjectId = encodeProjectId(projectId);
+        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + encodedProjectId
                 + "/repository/compare?from=" + from + "&to=" + to;
         String resolvedToken = resolveToken(token);
 
@@ -168,9 +181,11 @@ public class GitLabService {
     /**
      * 回写审查结果到 Commit Notes
      * POST /api/v4/projects/{projectId}/repository/commits/{sha}/comments
+     * @param projectId 项目ID或URL编码的项目路径
      */
-    public void addCommitComment(String gitlabUrl, String token, int projectId, String sha, String reviewResult) {
-        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + projectId 
+    public void addCommitComment(String gitlabUrl, String token, String projectId, String sha, String reviewResult) {
+        String encodedProjectId = encodeProjectId(projectId);
+        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + encodedProjectId
                 + "/repository/commits/" + sha + "/comments";
         String resolvedToken = resolveToken(token);
 
@@ -188,9 +203,11 @@ public class GitLabService {
     /**
      * 获取项目分支列表
      * GET /api/v4/projects/{projectId}/repository/branches
+     * @param projectId 项目ID或URL编码的项目路径
      */
     public List<Map<String, Object>> getProjectBranches(String gitlabUrl, String token, String projectId) {
-        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + projectId + "/repository/branches";
+        String encodedProjectId = encodeProjectId(projectId);
+        String url = resolveGitlabUrl(gitlabUrl) + "/api/v4/projects/" + encodedProjectId + "/repository/branches";
         String resolvedToken = resolveToken(token);
 
         try {
@@ -204,18 +221,20 @@ public class GitLabService {
     /**
      * 获取分支的提交列表（按时间排序，用于增量获取）
      * GET /api/v4/projects/{projectId}/repository/commits?ref_name={branch}&since={since}
+     * @param projectId 项目ID或URL编码的项目路径
      */
-    public List<Map<String, Object>> getBranchCommits(String gitlabUrl, String token, String projectId, 
+    public List<Map<String, Object>> getBranchCommits(String gitlabUrl, String token, String projectId,
                                                        String branch, String since) {
+        String encodedProjectId = encodeProjectId(projectId);
         StringBuilder urlBuilder = new StringBuilder();
         urlBuilder.append(resolveGitlabUrl(gitlabUrl))
-                .append("/api/v4/projects/").append(projectId)
+                .append("/api/v4/projects/").append(encodedProjectId)
                 .append("/repository/commits?ref_name=").append(branch);
-        
+
         if (StringUtils.hasText(since)) {
             urlBuilder.append("&since=").append(since);
         }
-        
+
         String resolvedToken = resolveToken(token);
 
         try {
@@ -227,6 +246,23 @@ public class GitLabService {
     }
 
     // ================= 工具方法 =================
+
+    /**
+     * URL 编码项目 ID
+     * GitLab API 支持使用数字 ID 或 URL 编码的项目路径
+     * 例如: "group/project" -> "group%2Fproject"
+     */
+    private String encodeProjectId(String projectId) {
+        if (projectId == null || projectId.isBlank()) {
+            return projectId;
+        }
+        // 如果已经是纯数字，直接返回
+        if (projectId.matches("^\\d+$")) {
+            return projectId;
+        }
+        // 否则进行 URL 编码（主要处理路径中的 "/"）
+        return projectId.replace("/", "%2F");
+    }
 
     /**
      * 过滤文件变更 - 按支持的扩展名过滤

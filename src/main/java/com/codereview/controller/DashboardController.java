@@ -1,20 +1,20 @@
 package com.codereview.controller;
 
+import com.codereview.mapper.MrReviewLogMapper;
+import com.codereview.mapper.PushReviewLogMapper;
 import com.codereview.model.entity.MrReviewLog;
 import com.codereview.model.entity.PushReviewLog;
-import com.codereview.repository.MrReviewLogRepository;
-import com.codereview.repository.PushReviewLogRepository;
+import com.codereview.service.ReReviewService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,8 +32,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class DashboardController {
 
-    private final MrReviewLogRepository mrReviewLogRepository;
-    private final PushReviewLogRepository pushReviewLogRepository;
+    private final MrReviewLogMapper mrReviewLogMapper;
+    private final PushReviewLogMapper pushReviewLogMapper;
+    private final ReReviewService reReviewService;
 
     /**
      * 首页
@@ -44,30 +45,40 @@ public class DashboardController {
         log.debug("访问 Dashboard 首页");
 
         // 统计总数
-        long totalMrCount = mrReviewLogRepository.count();
-        long totalPushCount = pushReviewLogRepository.count();
+        long totalMrCount = mrReviewLogMapper.selectCount(null);
+        long totalPushCount = pushReviewLogMapper.selectCount(null);
         long totalCount = totalMrCount + totalPushCount;
 
         // 今日0点
         long startOfDay = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toEpochSecond();
-        long todayMrCount = mrReviewLogRepository.countByUpdatedAtGreaterThanEqual(startOfDay);
-        long todayPushCount = pushReviewLogRepository.countByUpdatedAtGreaterThanEqual(startOfDay);
+        long todayMrCount = mrReviewLogMapper.selectCount(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<MrReviewLog>()
+                        .ge(MrReviewLog::getUpdatedAt, startOfDay));
+        long todayPushCount = pushReviewLogMapper.selectCount(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<PushReviewLog>()
+                        .ge(PushReviewLog::getUpdatedAt, startOfDay));
         long todayCount = todayMrCount + todayPushCount;
 
         // 平均分
-        Double mrAvgScore = mrReviewLogRepository.calculateAverageScore();
-        Double pushAvgScore = pushReviewLogRepository.calculateAverageScore();
+        Double mrAvgScore = mrReviewLogMapper.calculateAverageScore();
+        Double pushAvgScore = pushReviewLogMapper.calculateAverageScore();
         double avgScore = calculateCombinedAverage(mrAvgScore, totalMrCount, pushAvgScore, totalPushCount);
 
         // 项目数
         Set<String> projectNames = new HashSet<>();
-        projectNames.addAll(mrReviewLogRepository.findDistinctProjectNames());
-        projectNames.addAll(pushReviewLogRepository.findDistinctProjectNames());
+        projectNames.addAll(mrReviewLogMapper.findDistinctProjectNames());
+        projectNames.addAll(pushReviewLogMapper.findDistinctProjectNames());
         int projectCount = projectNames.size();
 
         // 最近10条记录（合并MR和Push，按时间排序）
-        List<MrReviewLog> recentMrReviews = mrReviewLogRepository.findTop10ByOrderByUpdatedAtDesc();
-        List<PushReviewLog> recentPushReviews = pushReviewLogRepository.findTop10ByOrderByUpdatedAtDesc();
+        List<MrReviewLog> recentMrReviews = mrReviewLogMapper.selectList(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<MrReviewLog>()
+                        .orderByDesc(MrReviewLog::getUpdatedAt)
+                        .last("LIMIT 10"));
+        List<PushReviewLog> recentPushReviews = pushReviewLogMapper.selectList(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<PushReviewLog>()
+                        .orderByDesc(PushReviewLog::getUpdatedAt)
+                        .last("LIMIT 10"));
         List<Map<String, Object>> recentReviews = mergeAndSortReviews(recentMrReviews, recentPushReviews, 10);
 
         // 近7天趋势
@@ -99,13 +110,15 @@ public class DashboardController {
 
         log.debug("查询 MR 列表: page={}, size={}, projectName={}, author={}", page, size, projectName, author);
 
-        Pageable pageable = PageRequest.of(page, size);
-        Page<MrReviewLog> reviewPage = mrReviewLogRepository.findByFilters(projectName, author, pageable);
+        int offset = page * size;
+        List<MrReviewLog> reviews = mrReviewLogMapper.findByFilters(projectName, author, offset, size);
+        long totalElements = mrReviewLogMapper.countByFilters(projectName, author);
+        int totalPages = (int) Math.ceil((double) totalElements / size);
 
-        model.addAttribute("reviews", reviewPage.getContent());
+        model.addAttribute("reviews", reviews);
         model.addAttribute("currentPage", page);
-        model.addAttribute("totalPages", reviewPage.getTotalPages());
-        model.addAttribute("totalElements", reviewPage.getTotalElements());
+        model.addAttribute("totalPages", totalPages);
+        model.addAttribute("totalElements", totalElements);
         model.addAttribute("size", size);
         model.addAttribute("projectName", projectName);
         model.addAttribute("author", author);
@@ -129,13 +142,15 @@ public class DashboardController {
 
         log.debug("查询 Push 列表: page={}, size={}, projectName={}, author={}", page, size, projectName, author);
 
-        Pageable pageable = PageRequest.of(page, size);
-        Page<PushReviewLog> reviewPage = pushReviewLogRepository.findByFilters(projectName, author, pageable);
+        int offset = page * size;
+        List<PushReviewLog> reviews = pushReviewLogMapper.findByFilters(projectName, author, offset, size);
+        long totalElements = pushReviewLogMapper.countByFilters(projectName, author);
+        int totalPages = (int) Math.ceil((double) totalElements / size);
 
-        model.addAttribute("reviews", reviewPage.getContent());
+        model.addAttribute("reviews", reviews);
         model.addAttribute("currentPage", page);
-        model.addAttribute("totalPages", reviewPage.getTotalPages());
-        model.addAttribute("totalElements", reviewPage.getTotalElements());
+        model.addAttribute("totalPages", totalPages);
+        model.addAttribute("totalElements", totalElements);
         model.addAttribute("size", size);
         model.addAttribute("projectName", projectName);
         model.addAttribute("author", author);
@@ -153,9 +168,8 @@ public class DashboardController {
         log.debug("查看详情: type={}, id={}", type, id);
 
         if ("mr".equalsIgnoreCase(type)) {
-            Optional<MrReviewLog> reviewOpt = mrReviewLogRepository.findById(id);
-            if (reviewOpt.isPresent()) {
-                MrReviewLog review = reviewOpt.get();
+            MrReviewLog review = mrReviewLogMapper.selectById(id);
+            if (review != null) {
                 model.addAttribute("review", review);
                 model.addAttribute("type", "mr");
                 model.addAttribute("branch", review.getSourceBranch() + " → " + review.getTargetBranch());
@@ -163,9 +177,10 @@ public class DashboardController {
                 return "redirect:/dashboard/mr-reviews";
             }
         } else if ("push".equalsIgnoreCase(type)) {
-            Optional<PushReviewLog> reviewOpt = pushReviewLogRepository.findById(id);
-            if (reviewOpt.isPresent()) {
-                PushReviewLog review = reviewOpt.get();
+            PushReviewLog review = pushReviewLogMapper.selectById(id);
+            if (review != null) {
+                log.debug("Push 详情查询成功: id={}, reviewResult长度={}", id,
+                        review.getReviewResult() != null ? review.getReviewResult().length() : 0);
                 model.addAttribute("review", review);
                 model.addAttribute("type", "push");
                 model.addAttribute("branch", review.getBranch());
@@ -183,6 +198,28 @@ public class DashboardController {
     }
 
     /**
+     * 重新审查接口
+     * 对已有 MR 或 Push 记录重新执行 AI 代码审查，覆盖写回数据库
+     */
+    @PostMapping("/review/{type}/{id}/re-review")
+    @ResponseBody
+    public Map<String, Object> reReview(@PathVariable String type, @PathVariable Long id) {
+        log.info("触发重新审查: type={}, id={}", type, id);
+        try {
+            if ("mr".equalsIgnoreCase(type)) {
+                return reReviewService.reReviewMr(id);
+            } else if ("push".equalsIgnoreCase(type)) {
+                return reReviewService.reReviewPush(id);
+            } else {
+                return Map.of("success", false, "message", "未知类型: " + type);
+            }
+        } catch (Exception e) {
+            log.error("重新审查失败: type={}, id={}", type, id, e);
+            return Map.of("success", false, "message", "重新审查失败: " + e.getMessage());
+        }
+    }
+
+    /**
      * 项目统计页面
      */
     @GetMapping("/statistics")
@@ -190,37 +227,41 @@ public class DashboardController {
         log.debug("访问统计页面");
 
         // 获取项目统计
-        List<Object[]> mrStats = mrReviewLogRepository.getProjectStatistics();
-        List<Object[]> pushStats = pushReviewLogRepository.getProjectStatistics();
+        List<MrReviewLogMapper.MrReviewLogStatistics> mrStats = mrReviewLogMapper.getProjectStatistics();
+        List<PushReviewLogMapper.PushReviewLogStatistics> pushStats = pushReviewLogMapper.getProjectStatistics();
 
         // 合并统计
         Map<String, Map<String, Object>> projectStatsMap = new LinkedHashMap<>();
 
-        for (Object[] stat : mrStats) {
-            String projectName = (String) stat[0];
+        for (MrReviewLogMapper.MrReviewLogStatistics stat : mrStats) {
+            String projectName = stat.getProjectName();
             Map<String, Object> projectStat = projectStatsMap.computeIfAbsent(projectName, k -> new HashMap<>());
             projectStat.put("projectName", projectName);
-            projectStat.put("mrCount", ((Number) stat[1]).longValue());
-            projectStat.put("mrAvgScore", stat[2] != null ? ((Number) stat[2]).doubleValue() : 0.0);
-            projectStat.put("mrAdditions", stat[3] != null ? ((Number) stat[3]).longValue() : 0L);
-            projectStat.put("mrDeletions", stat[4] != null ? ((Number) stat[4]).longValue() : 0L);
+            projectStat.put("mrCount", stat.getCount());
+            projectStat.put("mrAvgScore", stat.getAvgScore() != null ? stat.getAvgScore() : 0.0);
+            projectStat.put("mrAdditions", stat.getTotalAdditions() != null ? stat.getTotalAdditions() : 0L);
+            projectStat.put("mrDeletions", stat.getTotalDeletions() != null ? stat.getTotalDeletions() : 0L);
         }
 
-        for (Object[] stat : pushStats) {
-            String projectName = (String) stat[0];
+        for (PushReviewLogMapper.PushReviewLogStatistics stat : pushStats) {
+            String projectName = stat.getProjectName();
             Map<String, Object> projectStat = projectStatsMap.computeIfAbsent(projectName, k -> new HashMap<>());
             projectStat.put("projectName", projectName);
-            projectStat.put("pushCount", ((Number) stat[1]).longValue());
-            projectStat.put("pushAvgScore", stat[2] != null ? ((Number) stat[2]).doubleValue() : 0.0);
-            projectStat.put("pushAdditions", stat[3] != null ? ((Number) stat[3]).longValue() : 0L);
-            projectStat.put("pushDeletions", stat[4] != null ? ((Number) stat[4]).longValue() : 0L);
+            projectStat.put("pushCount", stat.getCount());
+            projectStat.put("pushAvgScore", stat.getAvgScore() != null ? stat.getAvgScore() : 0.0);
+            projectStat.put("pushAdditions", stat.getTotalAdditions() != null ? stat.getTotalAdditions() : 0L);
+            projectStat.put("pushDeletions", stat.getTotalDeletions() != null ? stat.getTotalDeletions() : 0L);
         }
 
         // 计算总计
         List<Map<String, Object>> projectStats = new ArrayList<>();
         for (Map<String, Object> stat : projectStatsMap.values()) {
+            // 确保所有 key 都存在，避免 Thymeleaf 访问时报错
             long mrCount = (long) stat.getOrDefault("mrCount", 0L);
             long pushCount = (long) stat.getOrDefault("pushCount", 0L);
+            stat.put("mrCount", mrCount);
+            stat.put("pushCount", pushCount);
+
             double mrAvg = (double) stat.getOrDefault("mrAvgScore", 0.0);
             double pushAvg = (double) stat.getOrDefault("pushAvgScore", 0.0);
 
@@ -334,8 +375,12 @@ public class DashboardController {
             long startOfDay = date.atStartOfDay(zoneId).toEpochSecond();
             long endOfDay = date.plusDays(1).atStartOfDay(zoneId).toEpochSecond();
 
-            List<MrReviewLog> mrLogs = mrReviewLogRepository.findByUpdatedAtBetween(startOfDay, endOfDay);
-            List<PushReviewLog> pushLogs = pushReviewLogRepository.findByUpdatedAtBetween(startOfDay, endOfDay);
+            List<MrReviewLog> mrLogs = mrReviewLogMapper.selectList(
+                    new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<MrReviewLog>()
+                            .between(MrReviewLog::getUpdatedAt, startOfDay, endOfDay));
+            List<PushReviewLog> pushLogs = pushReviewLogMapper.selectList(
+                    new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<PushReviewLog>()
+                            .between(PushReviewLog::getUpdatedAt, startOfDay, endOfDay));
 
             Map<String, Object> dayData = new HashMap<>();
             dayData.put("date", date.toString());

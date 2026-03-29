@@ -5,11 +5,21 @@
 </head>
 <body>
 <section>
-    <!-- 返回按钮 -->
-    <div class="mb-4">
+    <!-- 顶部操作栏 -->
+    <div class="mb-4 d-flex justify-content-between align-items-center">
         <a th:href="${type == 'mr'} ? @{/dashboard/mr-reviews} : @{/dashboard/push-reviews}" class="btn btn-outline-secondary">
             <i class="bi bi-arrow-left"></i> 返回列表
         </a>
+        <div class="d-flex align-items-center gap-2">
+            <small th:if="${type == 'push'}" class="text-muted">
+                <i class="bi bi-info-circle"></i> Push 记录将基于提交信息重新评估，不重新拉取代码变更
+            </small>
+            <button id="re-review-btn" class="btn btn-warning"
+                    th:attr="data-type=${type},data-id=${review.id}"
+                    onclick="triggerReReview(this)">
+                <i class="bi bi-arrow-clockwise"></i> 重新审查
+            </button>
+        </div>
     </div>
 
     <!-- 信息卡片 -->
@@ -62,7 +72,7 @@
                         </tr>
                         <tr>
                             <th class="text-muted">审查时间</th>
-                            <td th:text="${#temporals.format(#temporals.createDate(review.updatedAt * 1000), 'yyyy-MM-dd HH:mm:ss')}"></td>
+                            <td th:text="${#temporals.format(T(java.time.Instant).ofEpochSecond(review.updatedAt).atZone(T(java.time.ZoneId).systemDefault()).toLocalDateTime(), 'yyyy-MM-dd HH:mm:ss')}"></td>
                         </tr>
                     </table>
                 </div>
@@ -89,33 +99,27 @@
             </button>
         </div>
         <div class="card-body">
-            <div th:if="${review.reviewResult == null or review.reviewResult.isEmpty()}" class="text-muted text-center py-4">
+            <div th:if="${review.reviewResult == null or review.reviewResult.isBlank()}" class="text-muted text-center py-4">
                 <i class="bi bi-hourglass-split fs-1 d-block mb-2"></i>
                 暂无审查结果
             </div>
-            <div th:if="${review.reviewResult != null and !review.reviewResult.isEmpty()}">
+            <div th:if="${review.reviewResult != null and !review.reviewResult.isBlank()}">
+                <!-- 隐藏域存储原始内容 -->
+                <div id="review-data" style="display:none;" th:utext="${review.reviewResult}"></div>
                 <!-- 渲染后的 Markdown -->
                 <div id="rendered-content" class="review-content"></div>
                 <!-- 原始内容 -->
-                <pre id="raw-content" class="d-none p-3 bg-light rounded" th:text="${review.reviewResult}"></pre>
+                <pre id="raw-content" class="d-none p-3 bg-light rounded"></pre>
             </div>
+
         </div>
     </div>
-</section>
 
-<script th:inline="javascript">
-    document.addEventListener('DOMContentLoaded', function() {
-        var reviewResult = /*[[${review.reviewResult}]]*/ '';
-        if (reviewResult) {
-            try {
-                document.getElementById('rendered-content').innerHTML = marked.parse(reviewResult);
-            } catch (e) {
-                document.getElementById('rendered-content').textContent = reviewResult;
-            }
-        }
-    });
+    <!-- 重新审查状态提示区 -->
+    <div id="re-review-status" class="alert d-none mt-3" role="alert"></div>
 
-    function toggleRawView() {
+    <script>
+        function toggleRawView() {
         var rendered = document.getElementById('rendered-content');
         var raw = document.getElementById('raw-content');
         if (rendered.classList.contains('d-none')) {
@@ -126,7 +130,69 @@
             raw.classList.remove('d-none');
         }
     }
-</script>
+
+    function triggerReReview(btn) {
+        var type = btn.dataset.type;
+        var id = btn.dataset.id;
+        var statusEl = document.getElementById('re-review-status');
+
+        // 显示 Loading 状态
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> 审查中...';
+        statusEl.className = 'alert alert-info mt-3';
+        statusEl.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>正在重新调用 AI 审查，请稍候（约 10-30 秒）...';
+        statusEl.classList.remove('d-none');
+
+        fetch('/dashboard/review/' + type + '/' + id + '/re-review', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.success) {
+                statusEl.className = 'alert alert-success mt-3';
+                statusEl.innerHTML = '<i class="bi bi-check-circle me-2"></i>' + data.message + '，新评分：<strong>' + data.score + '</strong> 分。页面将在 2 秒后刷新...';
+                setTimeout(function() { location.reload(); }, 2000);
+            } else {
+                statusEl.className = 'alert alert-danger mt-3';
+                statusEl.innerHTML = '<i class="bi bi-exclamation-triangle me-2"></i>重新审查失败：' + data.message;
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> 重新审查';
+            }
+        })
+        .catch(function(err) {
+            statusEl.className = 'alert alert-danger mt-3';
+            statusEl.innerHTML = '<i class="bi bi-exclamation-triangle me-2"></i>请求失败，请检查网络: ' + err.message;
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> 重新审查';
+        });
+    }
+
+    // 页面加载完成后渲染审查结果
+    window.addEventListener('load', function() {
+        var reviewDataEl = document.getElementById('review-data');
+        if (reviewDataEl && typeof marked !== 'undefined') {
+            var reviewResult = reviewDataEl.textContent;
+            if (reviewResult && reviewResult.trim()) {
+                try {
+                    var result = marked.parse(reviewResult);
+                    if (result && typeof result.then === 'function') {
+                        result.then(function(html) {
+                            document.getElementById('rendered-content').innerHTML = html;
+                            document.getElementById('raw-content').textContent = reviewResult;
+                        });
+                    } else {
+                        document.getElementById('rendered-content').innerHTML = result;
+                        document.getElementById('raw-content').textContent = reviewResult;
+                    }
+                } catch (e) {
+                    document.getElementById('rendered-content').textContent = reviewResult;
+                }
+            }
+        }
+    });
+    </script>
+</section>
 
 <style>
     .review-content {
